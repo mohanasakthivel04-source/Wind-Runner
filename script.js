@@ -6,29 +6,30 @@ const W = 900;
 const H = 500;
 const FLOOR = 455;
 
+canvas.width = W;
+canvas.height = H;
+
 let player, platforms, coins, spikes, shields, leaves;
 let cameraX, score, health, wind, shield;
 let distance, gameOver, frame;
 let keys = {};
 
-// =====================================
-// FULL SCREEN
-// =====================================
+const RUN_SPEED = 3.5;
 
 function resizeGame() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    // Keep the game world at a fixed resolution.
+    // CSS scales it to the device screen.
+    canvas.width = W;
+    canvas.height = H;
 }
 
 window.addEventListener("resize", resizeGame);
-resizeGame();
 
-// =====================================
-// RESTART GAME
-// =====================================
+// ===============================
+// RESTART
+// ===============================
 
 function restartGame() {
-
     player = {
         x: 60,
         y: FLOOR - 48,
@@ -37,7 +38,8 @@ function restartGame() {
         vx: 0,
         vy: 0,
         grounded: true,
-        invincible: 0
+        invincible: 0,
+        slideTime: 0
     };
 
     cameraX = 0;
@@ -72,20 +74,17 @@ function restartGame() {
     updateUI();
 }
 
-// =====================================
-// INFINITE WORLD GENERATION
-// =====================================
+// ===============================
+// WORLD GENERATION
+// ===============================
 
 function generateWorld() {
-
     let last = platforms[platforms.length - 1];
 
     while (last.x + last.w < player.x + 1600) {
-
         let gap = 65 + Math.random() * 65;
         let width = 140 + Math.random() * 80;
         let newX = last.x + last.w + gap;
-
         let newY = 340 + Math.random() * 65;
 
         platforms.push({
@@ -124,21 +123,29 @@ function generateWorld() {
     }
 }
 
-// =====================================
+// ===============================
 // KEYBOARD CONTROLS
-// =====================================
+// ===============================
 
 document.addEventListener("keydown", e => {
-
     keys[e.code] = true;
 
     if ([
-        "Space",
-        "ArrowUp",
-        "ArrowLeft",
-        "ArrowRight"
+        "Space", "ArrowUp", "ArrowDown",
+        "ArrowLeft", "ArrowRight"
     ].includes(e.code)) {
         e.preventDefault();
+    }
+
+    if (
+        (e.code === "Space" || e.code === "ArrowUp") &&
+        !gameOver
+    ) {
+        jump();
+    }
+
+    if (e.code === "ArrowDown" && !gameOver) {
+        slide();
     }
 
     if (e.code === "KeyE" && shield && !gameOver) {
@@ -152,12 +159,66 @@ document.addEventListener("keyup", e => {
     keys[e.code] = false;
 });
 
-// =====================================
+// ===============================
+// MOBILE TOUCH CONTROLS
+// ===============================
+
+let touchStartX = 0;
+let touchStartY = 0;
+
+canvas.addEventListener("pointerdown", e => {
+    if (gameOver) return;
+
+    touchStartX = e.clientX;
+    touchStartY = e.clientY;
+});
+
+canvas.addEventListener("pointerup", e => {
+    if (gameOver) return;
+
+    let dx = e.clientX - touchStartX;
+    let dy = e.clientY - touchStartY;
+
+    if (dy > 35) {
+        slide();
+    } else if (Math.abs(dx) < 60 && Math.abs(dy) < 60) {
+        jump();
+    }
+});
+
+// ===============================
+// JUMP
+// ===============================
+
+function jump() {
+    if (gameOver) return;
+
+    if (player.grounded) {
+        player.vy = -13;
+        player.grounded = false;
+        player.slideTime = 0;
+        player.h = 48;
+        player.y = FLOOR - player.h;
+    }
+}
+
+// ===============================
+// SLIDE
+// ===============================
+
+function slide() {
+    if (gameOver || !player.grounded) return;
+
+    player.slideTime = 35;
+    player.h = 28;
+    player.y = FLOOR - player.h;
+}
+
+// ===============================
 // COLLISION
-// =====================================
+// ===============================
 
 function collision(a, b) {
-
     return (
         a.x < b.x + b.w &&
         a.x + a.w > b.x &&
@@ -166,17 +227,16 @@ function collision(a, b) {
     );
 }
 
-// =====================================
-// PLAYER MOVEMENT
-// =====================================
+// ===============================
+// UPDATE GAME
+// ===============================
 
 function update() {
-
     if (gameOver) return;
 
     frame++;
 
-    // WIND CONTROL
+    // Wind controls
     if (keys["KeyA"]) {
         wind = Math.max(-0.4, wind - 0.015);
     }
@@ -185,33 +245,14 @@ function update() {
         wind = Math.min(0.4, wind + 0.015);
     }
 
-    // MOVEMENT
-    if (keys["ArrowRight"]) {
-        player.vx += 0.65;
-    }
+    // AUTOMATIC RUNNING
+    player.vx = RUN_SPEED + wind * 0.5;
 
-    if (keys["ArrowLeft"]) {
-        player.vx -= 0.65;
-    }
+    // Laptop movement support
+    if (keys["ArrowRight"]) player.vx += 2;
+    if (keys["ArrowLeft"]) player.vx -= 2;
 
-    player.vx += wind * 0.25;
-    player.vx *= 0.92;
-
-    player.vx = Math.max(
-        -6,
-        Math.min(7, player.vx)
-    );
-
-    // JUMP
-    if (
-        (keys["Space"] || keys["ArrowUp"]) &&
-        player.grounded
-    ) {
-        player.vy = -13;
-        player.grounded = false;
-    }
-
-    // GRAVITY
+    // Gravity
     player.vy += 0.55;
     player.vy = Math.min(player.vy, 13);
 
@@ -220,13 +261,10 @@ function update() {
     player.x += player.vx;
     player.y += player.vy;
 
-    player.x = Math.max(0, player.x);
-
     player.grounded = false;
 
-    // FLOATING PLATFORM COLLISION
+    // Platform collision
     for (let p of platforms) {
-
         if (p.y >= FLOOR) continue;
 
         if (
@@ -242,7 +280,7 @@ function update() {
         }
     }
 
-    // CONTINUOUS FLOOR COLLISION
+    // Ground collision
     if (
         player.y + player.h >= FLOOR &&
         player.vy >= 0
@@ -252,58 +290,58 @@ function update() {
         player.grounded = true;
     }
 
-    // CAMERA FOLLOW
+    // Slide timer
+    if (player.slideTime > 0) {
+        player.slideTime--;
+
+        if (player.slideTime === 0) {
+            let bottom = player.y + player.h;
+            player.h = 48;
+            player.y = bottom - player.h;
+        }
+    }
+
+    // Camera follows boy
     cameraX = Math.max(0, player.x - 300);
 
-    // GENERATE NEW PLATFORMS
     generateWorld();
 
     distance = Math.floor(player.x / 10);
 
-    // COIN COLLECTION
+    // Coins
     for (let c of coins) {
-
-        if (
-            !c.taken &&
-            collision(player, {
-                x: c.x,
-                y: c.y,
-                w: 18,
-                h: 18
-            })
-        ) {
+        if (!c.taken && collision(player, {
+            x: c.x,
+            y: c.y,
+            w: 18,
+            h: 18
+        })) {
             c.taken = true;
             score += 10;
             updateUI();
         }
     }
 
-    // SHIELD COLLECTION
+    // Shields
     for (let s of shields) {
-
-        if (
-            !s.taken &&
-            collision(player, {
-                x: s.x,
-                y: s.y,
-                w: 25,
-                h: 25
-            })
-        ) {
+        if (!s.taken && collision(player, {
+            x: s.x,
+            y: s.y,
+            w: 25,
+            h: 25
+        })) {
             s.taken = true;
             shield = true;
             updateUI();
         }
     }
 
-    // SPIKE COLLISION
+    // Spikes
     for (let s of spikes) {
-
         if (
             collision(player, s) &&
             player.invincible <= 0
         ) {
-
             if (shield) {
                 shield = false;
                 player.invincible = 120;
@@ -324,9 +362,8 @@ function update() {
         player.invincible--;
     }
 
-    // FALLING
+    // Falling
     if (player.y > H + 100) {
-
         health--;
 
         if (health <= 0) {
@@ -334,37 +371,36 @@ function update() {
         } else {
             player.x = Math.max(60, player.x - 150);
             player.y = 250;
-            player.vx = 0;
+            player.vx = RUN_SPEED;
             player.vy = 0;
         }
 
         updateUI();
     }
 
-    // REMOVE OLD OBJECTS
-    platforms = platforms.filter(
-        p => p.x + p.w > cameraX - 150
+    // Remove old objects
+    platforms = platforms.filter(p =>
+        p.x + p.w > cameraX - 150
     );
 
-    coins = coins.filter(
-        c => c.x > cameraX - 150
+    coins = coins.filter(c =>
+        c.x > cameraX - 150
     );
 
-    spikes = spikes.filter(
-        s => s.x > cameraX - 150
+    spikes = spikes.filter(s =>
+        s.x > cameraX - 150
     );
 
-    shields = shields.filter(
-        s => s.x > cameraX - 150
+    shields = shields.filter(s =>
+        s.x > cameraX - 150
     );
 }
 
-// =====================================
+// ===============================
 // BACKGROUND
-// =====================================
+// ===============================
 
 function drawBackground() {
-
     let sky = ctx.createLinearGradient(0, 0, 0, H);
 
     sky.addColorStop(0, "#48a9df");
@@ -374,17 +410,16 @@ function drawBackground() {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // SUN
+    // Sun
     ctx.fillStyle = "#fff1a1";
     ctx.beginPath();
     ctx.arc(760, 90, 42, 0, Math.PI * 2);
     ctx.fill();
 
-    // CLOUDS
+    // Clouds
     ctx.fillStyle = "rgba(255,255,255,0.75)";
 
     for (let i = 0; i < 5; i++) {
-
         let x = (
             (i * 230 - cameraX * 0.15) % 1100 + 1100
         ) % 1100;
@@ -396,11 +431,10 @@ function drawBackground() {
         ctx.fill();
     }
 
-    // MOUNTAINS
+    // Mountains
     ctx.fillStyle = "#83b69a";
 
     for (let i = 0; i < 6; i++) {
-
         let x = i * 240 - (cameraX * 0.25) % 240;
 
         ctx.beginPath();
@@ -410,11 +444,10 @@ function drawBackground() {
         ctx.fill();
     }
 
-    // FOREST
+    // Forest
     ctx.fillStyle = "#347b51";
 
     for (let i = 0; i < 22; i++) {
-
         let x = (
             (i * 65 - cameraX * 0.5) % 1200 + 1200
         ) % 1200;
@@ -427,31 +460,27 @@ function drawBackground() {
     }
 }
 
-// =====================================
-// CONTINUOUS FLOOR
-// =====================================
+// ===============================
+// FLOOR
+// ===============================
 
 function drawFloor() {
-
-    let floorGradient = ctx.createLinearGradient(
+    let gradient = ctx.createLinearGradient(
         0, FLOOR, 0, H
     );
 
-    floorGradient.addColorStop(0, "#4b9b45");
-    floorGradient.addColorStop(0.2, "#34783b");
-    floorGradient.addColorStop(1, "#593b27");
+    gradient.addColorStop(0, "#4b9b45");
+    gradient.addColorStop(0.2, "#34783b");
+    gradient.addColorStop(1, "#593b27");
 
-    ctx.fillStyle = floorGradient;
-
+    ctx.fillStyle = gradient;
     ctx.fillRect(0, FLOOR, W, H - FLOOR);
 
-    // GRASS DETAILS
     ctx.strokeStyle = "#75c75e";
     ctx.lineWidth = 2;
 
     for (let i = 0; i < W + 30; i += 20) {
-
-        let x = (i - (cameraX % 20) + 20) % W;
+        let x = (i - cameraX % 20 + 20) % W;
 
         ctx.beginPath();
         ctx.moveTo(x, FLOOR);
@@ -460,17 +489,14 @@ function drawFloor() {
     }
 }
 
-// =====================================
-// FLYING LEAVES
-// =====================================
+// ===============================
+// LEAVES
+// ===============================
 
 function updateLeaves() {
-
     leaves.forEach(leaf => {
-
         leaf.x += leaf.speed + wind * 14;
         leaf.y += Math.sin(leaf.rotation) * 0.7;
-
         leaf.rotation += 0.05;
 
         if (leaf.x > W + 20) {
@@ -486,38 +512,31 @@ function updateLeaves() {
 }
 
 function drawLeaves() {
-
     leaves.forEach(leaf => {
-
         ctx.save();
-
         ctx.translate(leaf.x, leaf.y);
         ctx.rotate(leaf.rotation);
-
         ctx.fillStyle = leaf.color;
 
         ctx.beginPath();
-
         ctx.ellipse(
             0, 0,
             leaf.size,
             leaf.size / 2,
             0, 0, Math.PI * 2
         );
-
         ctx.fill();
+
         ctx.restore();
     });
 }
 
-// =====================================
+// ===============================
 // PLATFORMS
-// =====================================
+// ===============================
 
 function drawPlatforms() {
-
     for (let p of platforms) {
-
         if (p.y >= FLOOR) continue;
 
         ctx.fillStyle = "#61452d";
@@ -525,25 +544,14 @@ function drawPlatforms() {
 
         ctx.fillStyle = "#42a64e";
         ctx.fillRect(p.x, p.y, p.w, 7);
-
-        ctx.strokeStyle = "#75c75e";
-
-        for (let i = 0; i < p.w; i += 20) {
-
-            ctx.beginPath();
-            ctx.moveTo(p.x + i, p.y);
-            ctx.lineTo(p.x + i + 4, p.y - 5);
-            ctx.stroke();
-        }
     }
 }
 
-// =====================================
-// PLAYER
-// =====================================
+// ===============================
+// BOY
+// ===============================
 
 function drawPlayer() {
-
     let x = player.x;
     let y = player.y;
 
@@ -556,74 +564,59 @@ function drawPlayer() {
         ctx.globalAlpha = 0.35;
     }
 
-    let running = player.grounded &&
-                  Math.abs(player.vx) > 0.5;
-
+    let running = player.grounded;
     let legMove = running
-        ? Math.sin(frame * 0.25) * 7
+        ? Math.sin(frame * 0.3) * 7
         : 0;
 
-    // BACKPACK
+    // Backpack
     ctx.fillStyle = "#79502f";
-    ctx.fillRect(x - 7, y + 17, 10, 22);
+    ctx.fillRect(x - 7, y + 12, 10, 22);
 
-    // BODY
+    // Body
     ctx.fillStyle = "#17619b";
-    ctx.fillRect(x + 2, y + 15, 28, 24);
+    ctx.fillRect(x + 2, y + 10, 28, 24);
 
-    // JACKET
-    ctx.strokeStyle = "#b6d6e9";
-    ctx.lineWidth = 2;
-
-    ctx.beginPath();
-    ctx.moveTo(x + 16, y + 17);
-    ctx.lineTo(x + 16, y + 38);
-    ctx.stroke();
-
-    // HEAD
+    // Head
     ctx.fillStyle = "#e9b88e";
-
     ctx.beginPath();
-    ctx.arc(x + 16, y + 9, 12, 0, Math.PI * 2);
+    ctx.arc(x + 16, y + 8, 12, 0, Math.PI * 2);
     ctx.fill();
 
-    // HAIR
+    // Hair
     ctx.fillStyle = "#30251f";
-
     ctx.beginPath();
     ctx.arc(x + 15, y + 4, 12, Math.PI, Math.PI * 2);
     ctx.fill();
 
-    // EYE
+    // Eye
     ctx.fillStyle = "#171717";
     ctx.fillRect(x + 21, y + 8, 3, 3);
 
-    // ARMS
+    // Arms
     ctx.strokeStyle = "#17619b";
     ctx.lineWidth = 6;
 
     ctx.beginPath();
-    ctx.moveTo(x + 5, y + 19);
-    ctx.lineTo(x - 2, y + 28 + legMove * 0.3);
+    ctx.moveTo(x + 5, y + 15);
+    ctx.lineTo(x - 2, y + 25 + legMove * 0.3);
     ctx.stroke();
 
-    // LEGS
+    // Legs
     ctx.strokeStyle = "#243449";
     ctx.lineWidth = 7;
 
     ctx.beginPath();
-    ctx.moveTo(x + 9, y + 38);
-    ctx.lineTo(x + 7 + legMove, y + 48);
+    ctx.moveTo(x + 9, y + player.h - 10);
+    ctx.lineTo(x + 7 + legMove, y + player.h);
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(x + 23, y + 38);
-    ctx.lineTo(x + 23 - legMove, y + 48);
+    ctx.moveTo(x + 23, y + player.h - 10);
+    ctx.lineTo(x + 23 - legMove, y + player.h);
     ctx.stroke();
 
-    // SHIELD
     if (shield) {
-
         ctx.strokeStyle = "#00eaff";
         ctx.lineWidth = 4;
 
@@ -635,18 +628,15 @@ function drawPlayer() {
     ctx.restore();
 }
 
-// =====================================
+// ===============================
 // COINS
-// =====================================
+// ===============================
 
 function drawCoins() {
-
     for (let c of coins) {
-
         if (c.taken) continue;
 
         ctx.fillStyle = "#ffcc00";
-
         ctx.beginPath();
         ctx.arc(c.x + 9, c.y + 9, 9, 0, Math.PI * 2);
         ctx.fill();
@@ -654,24 +644,18 @@ function drawCoins() {
         ctx.strokeStyle = "#ff9200";
         ctx.lineWidth = 2;
         ctx.stroke();
-
-        ctx.fillStyle = "#fff4a8";
-        ctx.fillRect(c.x + 7, c.y + 3, 3, 8);
     }
 }
 
-// =====================================
+// ===============================
 // SHIELDS
-// =====================================
+// ===============================
 
 function drawShields() {
-
     for (let s of shields) {
-
         if (s.taken) continue;
 
         ctx.fillStyle = "#00cfff";
-
         ctx.beginPath();
         ctx.arc(s.x + 12, s.y + 12, 14, 0, Math.PI * 2);
         ctx.fill();
@@ -682,14 +666,12 @@ function drawShields() {
     }
 }
 
-// =====================================
+// ===============================
 // SPIKES
-// =====================================
+// ===============================
 
 function drawSpikes() {
-
     for (let s of spikes) {
-
         ctx.fillStyle = "#a52c35";
 
         ctx.beginPath();
@@ -700,22 +682,18 @@ function drawSpikes() {
     }
 }
 
-// =====================================
-// WIND
-// =====================================
+// ===============================
+// WIND AND DISTANCE
+// ===============================
 
 function drawWind() {
-
     ctx.fillStyle = "#174b67";
     ctx.font = "bold 18px Arial";
 
     ctx.fillText(
         "WIND: " +
-        (
-            wind > 0.03 ? "RIGHT →" :
-            wind < -0.03 ? "← LEFT" :
-            "NEUTRAL"
-        ),
+        (wind > 0.03 ? "RIGHT →" :
+         wind < -0.03 ? "← LEFT" : "NEUTRAL"),
         20, 30
     );
 
@@ -723,7 +701,6 @@ function drawWind() {
     ctx.lineWidth = 2;
 
     for (let i = 0; i < 8; i++) {
-
         let x = (i * 140 + frame * 2) % W;
         let y = 80 + i * 35;
 
@@ -734,12 +711,7 @@ function drawWind() {
     }
 }
 
-// =====================================
-// DISTANCE
-// =====================================
-
 function drawDistance() {
-
     ctx.fillStyle = "#173e55";
     ctx.font = "bold 17px Arial";
 
@@ -749,12 +721,11 @@ function drawDistance() {
     );
 }
 
-// =====================================
+// ===============================
 // GAME OVER
-// =====================================
+// ===============================
 
 function drawGameOver() {
-
     if (!gameOver) return;
 
     ctx.fillStyle = "rgba(0,0,0,0.78)";
@@ -769,17 +740,16 @@ function drawGameOver() {
     ctx.font = "25px Arial";
     ctx.fillText("Coins: " + score, W / 2, 260);
     ctx.fillText("Distance: " + distance + " m", W / 2, 300);
-    ctx.fillText("Click Restart Game", W / 2, 350);
+    ctx.fillText("Press Restart", W / 2, 350);
 
     ctx.textAlign = "left";
 }
 
-// =====================================
+// ===============================
 // UI
-// =====================================
+// ===============================
 
 function updateUI() {
-
     document.getElementById("score").textContent =
         "Coins: " + score;
 
@@ -790,24 +760,16 @@ function updateUI() {
         "Shield: " + (shield ? "ON" : "OFF");
 }
 
-// =====================================
-// DRAW EVERYTHING
-// =====================================
+// ===============================
+// DRAW
+// ===============================
 
 function draw() {
+    ctx.clearRect(0, 0, W, H);
 
     drawBackground();
-
-    // Camera world
-    ctx.save();
-    ctx.translate(-cameraX, 0);
-
-    // Floor is drawn in screen coordinates
-    ctx.restore();
-
     drawFloor();
 
-    // World objects
     ctx.save();
     ctx.translate(-cameraX, 0);
 
@@ -819,28 +781,17 @@ function draw() {
 
     ctx.restore();
 
-    // Screen effects
     drawLeaves();
     drawWind();
     drawDistance();
     drawGameOver();
 }
 
-// =====================================
-// MAIN GAME LOOP
-// =====================================
+// ===============================
+// MAIN LOOP
+// ===============================
 
 function gameLoop() {
-
-    ctx.setTransform(
-        canvas.width / W,
-        0,
-        0,
-        canvas.height / H,
-        0,
-        0
-    );
-
     updateLeaves();
     update();
     draw();
@@ -848,9 +799,9 @@ function gameLoop() {
     requestAnimationFrame(gameLoop);
 }
 
-// =====================================
-// START GAME
-// =====================================
+// ===============================
+// START
+// ===============================
 
 restartGame();
 gameLoop();

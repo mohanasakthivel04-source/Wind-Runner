@@ -11,61 +11,83 @@ html, body {
     overflow: hidden;
     background: #101c2c;
     font-family: Arial, sans-serif;
+    touch-action: none;
 }
 
 .game-container {
     position: fixed;
     inset: 0;
-    width: 100vw;
-    height: 100vh;
-    max-width: none;
-    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
 }
 
-h1 {
-    display: none;
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
 }
 
 .info {
     position: absolute;
     top: 12px;
-    left: 5%;
-    width: 90%;
+    left: 3%;
+    width: 94%;
     z-index: 5;
     display: flex;
     justify-content: space-around;
-    padding: 12px;
+    gap: 5px;
+    padding: 10px 5px;
     background: rgba(15, 35, 50, 0.75);
     border-radius: 12px;
     color: white;
+    font-size: clamp(11px, 3vw, 17px);
 }
 
-canvas {
-    display: block;
-    width: 100vw;
-    height: 100vh;
-    border: none;
-}
-
-p {
+.controls {
     position: absolute;
     bottom: 15px;
     left: 50%;
     transform: translateX(-50%);
     color: white;
-    z-index: 5;
+    background: rgba(0,0,0,0.45);
+    padding: 9px 14px;
+    border-radius: 20px;
+    display: flex;
+    gap: 12px;
     white-space: nowrap;
+    font-size: 12px;
+    z-index: 5;
 }
 
 button {
     position: absolute;
-    bottom: 45px;
-    right: 25px;
-    z-index: 5;
-    padding: 12px 25px;
+    bottom: 55px;
+    right: 15px;
+    z-index: 6;
+    padding: 12px 20px;
     background: #00a8a8;
     color: white;
     border: none;
-    border-radius: 8px;
-    cursor: pointer;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+@media (max-width: 600px) {
+    .info {
+        top: 8px;
+        padding: 8px 3px;
+    }
+
+    .controls {
+        bottom: 12px;
+        font-size: 10px;
+    }
+
+    button {
+        bottom: 48px;
+        right: 10px;
+        padding: 10px 15px;
+    }
 }
