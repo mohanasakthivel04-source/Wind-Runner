@@ -1,0 +1,26 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wind Runner</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <h1>🌬️ WIND RUNNER</h1>
+        <div class="info">
+            <span id="score">Coins: 0</span>
+            <span id="health">Health: 3</span>
+            <span id="shield">Shield: OFF</span>
+        </div>
+
+        <canvas id="game" width="900" height="500"></canvas>
+
+        <p>← → Move | SPACE Jump | A/D Wind | E Shield</p>
+        <button onclick="restartGame()">Restart Game</button>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
